@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>借还本 · 社团器材借还登记</title>
+<meta name="description" content="给社团器材管理员用的借还登记小工具：谁借了什么、什么时候还、有没有超期，打开就能看到。">
+<style>
+  :root{
+    --bg:#f3f1ea;
+    --card:#ffffff;
+    --ink:#1c2430;
+    --muted:#6b7280;
+    --line:#e7e3d8;
+    --primary:#1f5a4a;
+    --primary-deep:#164337;
+    --primary-soft:#e3efea;
+    --danger:#b3261e;
+    --danger-soft:#fbe9e7;
+    --amber:#8a5a00;
+    --amber-soft:#fdf1dc;
+    --radius:18px;
+    --shadow:0 1px 2px rgba(28,36,48,.04), 0 8px 24px rgba(28,36,48,.06);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(900px 480px at 88% -8%, rgba(31,90,74,.10), transparent 60%),
+      radial-gradient(700px 400px at -5% 108%, rgba(210,170,90,.10), transparent 60%),
+      var(--bg);
+    color:var(--ink);
+    font-family:system-ui,-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+    font-size:15px;
+    line-height:1.55;
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  button{font:inherit;cursor:pointer;}
+  input,select{font:inherit;color:inherit;}
+
+  .wrap{max-width:1120px;margin:0 auto;padding:26px 22px 48px;}
+
+  /* ---------- 顶部 ---------- */
+  .top{
+    display:flex;align-items:center;justify-content:space-between;gap:16px;
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:18px 22px;margin-bottom:18px;
+  }
+  .brand{display:flex;align-items:center;gap:14px;min-width:0;}
+  .logo{
+    width:48px;height:48px;border-radius:14px;flex:none;
+    background:linear-gradient(145deg,#256b58,#153f34);
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.18), 0 6px 14px rgba(31,90,74,.25);
+  }
+  .logo svg{width:26px;height:26px;display:block;}
+  .brand h1{font-size:22px;line-height:1.2;margin:0;letter-spacing:.5px;}
+  .brand p{margin:2px 0 0;color:var(--muted);font-size:13px;}
+  .top-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end;}
+  .date-pill{
+    display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border-radius:999px;
+    background:#f7f5ef;border:1px solid var(--line);color:#3f4650;font-size:13px;white-space:nowrap;
+  }
+  .dot{width:7px;height:7px;border-radius:50%;background:#2f8f6f;flex:none;}
+  .local-note{font-size:12px;color:var(--muted);white-space:nowrap;}
+
+  /* ---------- 统计卡 ---------- */
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px;}
+  .stat{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:16px 20px;display:flex;align-items:center;gap:14px;
+  }
+  .stat-icon{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex:none;}
+  .stat-icon svg{width:22px;height:22px;}
+  .stat-icon.green{background:var(--primary-soft);color:var(--primary);}
+  .stat-icon.blue{background:#e8eef8;color:#2b5a9a;}
+  .stat-icon.red{background:var(--danger-soft);color:var(--danger);}
+  .stat-body{min-width:0;}
+  .stat-label{display:block;font-size:13px;color:var(--muted);}
+  .stat-value{display:flex;align-items:baseline;gap:4px;}
+  .stat-value strong{font-size:28px;line-height:1.15;font-weight:700;letter-spacing:.5px;}
+  .stat-value .unit{font-size:13px;color:var(--muted);}
+  .stat.danger .stat-value strong{color:var(--danger);}
+  .stat.danger{border-color:#f1c7c2;background:#fffafa;}
+
+  /* ---------- 主区域 ---------- */
+  .grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:18px;align-items:start;}
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);overflow:hidden;
+  }
+  .card-head{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+    padding:16px 20px 14px;border-bottom:1px solid #f0ede4;
+  }
+  .card-title{display:flex;align-items:center;gap:9px;min-width:0;}
+  .card-title h2{margin:0;font-size:16.5px;letter-spacing:.3px;}
+  .count-badge{
+    display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 7px;
+    border-radius:999px;background:var(--primary-soft);color:var(--primary);font-size:12px;font-weight:600;
+  }
+  .count-badge.red{background:var(--danger-soft);color:var(--danger);}
+  .tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+
+  .search{position:relative;}
+  .search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:#9aa1ab;pointer-events:none;}
+  .search input{
+    height:36px;width:176px;padding:0 10px 0 32px;border-radius:10px;border:1px solid var(--line);
+    background:#fbfaf6;outline:none;font-size:13.5px;transition:border-color .15s, box-shadow .15s;
+  }
+  .search input:focus{border-color:#8fb8ab;box-shadow:0 0 0 3px rgba(31,90,74,.12);background:#fff;}
+
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    height:36px;padding:0 14px;border-radius:10px;border:1px solid transparent;
+    font-size:13.5px;font-weight:600;white-space:nowrap;transition:background .15s,border-color .15s,transform .05s;
+  }
+  .btn:active{transform:translateY(1px);}
+  .btn-primary{background:var(--primary);color:#fff;}
+  .btn-primary:hover{background:var(--primary-deep);}
+  .btn-sm{height:30px;padding:0 12px;border-radius:8px;font-size:13px;}
+  .btn-ghost{background:#fff;border-color:#d9d4c6;color:#3d4653;}
+  .btn-ghost:hover{border-color:#b9b3a2;background:#faf8f2;}
+  .btn-soft{background:var(--primary-soft);color:var(--primary);}
+  .btn-soft:hover{background:#d5e8e1;}
+  .btn:disabled{opacity:.55;cursor:not-allowed;background:#f1f0ea;color:#8a8f98;border-color:#e4e0d5;transform:none;}
+
+  /* ---------- 表格 ---------- */
+  table{width:100%;border-collapse:collapse;}
+  thead th{
+    text-align:left;font-size:12.5px;font-weight:600;color:#7b8290;letter-spacing:.4px;
+    padding:11px 14px;background:#faf8f2;border-bottom:1px solid #efebe0;white-space:nowrap;
+  }
+  thead th.num, tbody td.num{text-align:right;}
+  thead th.center, tbody td.center{text-align:center;}
+  tbody td{padding:12px 14px;border-bottom:1px solid #f2efe6;vertical-align:middle;}
+  tbody tr:last-child td{border-bottom:none;}
+  tbody tr:hover td{background:#fcfbf7;}
+  .item-name{font-weight:600;font-size:14.5px;}
+  .item-sub{display:flex;align-items:center;gap:6px;margin-top:2px;}
+  .cat{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:999px;background:#f1efe7;color:#6f6a5c;}
+  .num-strong{font-weight:700;font-size:15px;}
+  .num-zero{color:var(--danger);}
+  .num-muted{color:#8b909a;font-weight:500;}
+
+  .empty{padding:34px 18px;text-align:center;color:var(--muted);font-size:13.5px;}
+  .empty strong{display:block;color:#414a57;font-size:14px;margin-bottom:4px;}
+
+  /* ---------- 借用中列表 ---------- */
+  .loan-list{padding:6px 8px;}
+  .loan{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:12px 12px;border-radius:12px;
+  }
+  .loan + .loan{border-top:1px dashed #eee9dc;}
+  .loan.overdue{background:#fff8f7;}
+  .loan-title{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;}
+  .loan-title strong{font-size:14.5px;}
+  .loan-title .qty{font-size:13px;color:var(--primary);font-weight:700;}
+  .loan-meta{font-size:12.5px;color:var(--muted);margin-top:3px;}
+  .loan-meta .who{color:#39424f;font-weight:600;}
+  .loan-note{font-size:12px;color:#928a78;margin-top:2px;}
+  .loan-side{display:flex;flex-direction:column;align-items:flex-end;gap:7px;flex:none;}
+  .chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap;}
+  .chip-ok{background:var(--primary-soft);color:var(--primary);}
+  .chip-danger{background:var(--danger-soft);color:var(--danger);}
+  .chip-amber{background:var(--amber-soft);color:var(--amber);}
+
+  /* ---------- 已归还记录 ---------- */
+  .history{margin-top:18px;}
+  .hist-row{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:11px 20px;border-bottom:1px solid #f2efe6;font-size:13.5px;
+  }
+  .hist-row:last-of-type{border-bottom:none;}
+  .hist-main{color:#38404c;min-width:0;}
+  .hist-main b{font-weight:600;color:#222b36;}
+  .hist-time{color:#8b909a;font-size:12.5px;white-space:nowrap;}
+  .hist-more{
+    display:block;width:100%;border:none;background:#faf8f2;padding:11px;font-size:13px;
+    color:var(--primary);font-weight:600;border-top:1px solid #efebe0;
+  }
+  .hist-more:hover{background:#f4f1e7;}
+
+  /* ---------- 页脚 ---------- */
+  footer{margin-top:22px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:12.5px;}
+  footer .foot-actions{display:flex;gap:14px;}
+  .link-btn{background:none;border:none;padding:0;color:#6b7280;font-size:12.5px;text-decoration:underline;text-underline-offset:3px;}
+  .link-btn:hover{color:var(--primary);}
+
+  /* ---------- 弹窗 ---------- */
+  .overlay{
+    position:fixed;inset:0;background:rgba(24,30,38,.42);backdrop-filter:blur(2px);
+    display:none;align-items:center;justify-content:center;padding:18px;z-index:50;
+  }
+  .overlay.show{display:flex;}
+  .modal{
+    width:100%;max-width:430px;background:#fff;border-radius:20px;padding:22px 22px 20px;
+    box-shadow:0 24px 60px rgba(15,23,32,.28);animation:pop .16s ease-out;
+  }
+  @keyframes pop{from{transform:translateY(8px) scale(.98);opacity:0;}to{transform:none;opacity:1;}}
+  .modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;}
+  .modal-head h3{margin:0;font-size:18px;}
+  .icon-close{width:32px;height:32px;border-radius:9px;border:none;background:#f4f2ea;color:#5c6470;font-size:18px;line-height:1;display:flex;align-items:center;justify-content:center;}
+  .icon-close:hover{background:#eae6da;}
+  .modal-sub{margin:0 0 14px;color:var(--muted);font-size:13px;}
+  .field{margin-bottom:13px;}
+  .field label{display:block;font-size:13px;font-weight:600;color:#3b4350;margin-bottom:5px;}
+  .field label .opt{font-weight:400;color:#9aa1ab;margin-left:4px;}
+  .field input,.field select{
+    width:100%;height:40px;border:1px solid #ddd8c9;border-radius:10px;padding:0 12px;background:#fdfcf9;outline:none;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  .field input:focus,.field select:focus{border-color:#7fb0a1;box-shadow:0 0 0 3px rgba(31,90,74,.13);background:#fff;}
+  .field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .form-err{display:none;background:var(--danger-soft);color:var(--danger);font-size:12.5px;padding:8px 11px;border-radius:9px;margin-bottom:12px;}
+  .form-err.show{display:block;}
+  .modal-actions{display:flex;gap:10px;margin-top:6px;}
+  .modal-actions .btn{flex:1;height:42px;border-radius:11px;font-size:14.5px;}
+
+  /* ---------- 轻提示 ---------- */
+  .toast{
+    position:fixed;left:50%;bottom:30px;transform:translate(-50%,16px);opacity:0;pointer-events:none;
+    background:#1f2a37;color:#fff;font-size:13.5px;padding:10px 18px;border-radius:999px;
+    box-shadow:0 10px 28px rgba(0,0,0,.25);transition:all .2s ease;z-index:80;max-width:86vw;text-align:center;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0);}
+
+  @media (max-width: 920px){
+    .grid{grid-template-columns:1fr;}
+    .stats{gap:10px;}
+    .stat{padding:13px 14px;gap:10px;}
+    .stat-icon{width:36px;height:36px;border-radius:10px;}
+    .stat-value strong{font-size:23px;}
+  }
+  @media (max-width: 640px){
+    .wrap{padding:14px 12px 36px;}
+    .top{padding:14px 15px;flex-direction:column;align-items:flex-start;gap:10px;}
+    .brand h1{font-size:19px;}
+    .brand p{font-size:12.5px;}
+    .top-right{justify-content:flex-start;}
+    .local-note{display:none;}
+    .stats{grid-template-columns:repeat(3,1fr);gap:8px;}
+    .stat{flex-direction:column;align-items:flex-start;gap:6px;padding:12px;}
+    .stat-icon{width:30px;height:30px;}
+    .stat-icon svg{width:17px;height:17px;}
+    .stat-label{font-size:12px;}
+    .stat-value strong{font-size:21px;}
+    thead th, tbody td{padding:10px 9px;}
+    thead th.num, tbody td.num{display:none;}
+    .search input{width:140px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- 顶部 -->
+  <header class="top">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3.5" y="5" width="17" height="15" rx="3"/>
+          <path d="M8 5V3.8A1.8 1.8 0 0 1 9.8 2h4.4A1.8 1.8 0 0 1 16 3.8V5"/>
+          <path d="M8.5 12.2l2.4 2.4 4.6-4.8"/>
+        </svg>
+      </div>
+      <div>
+        <h1>借还本</h1>
+        <p>社团器材借还登记 · 打开就知道谁借了什么、该还了没有</p>
+      </div>
+    </div>
+    <div class="top-right">
+      <span class="date-pill"><span class="dot"></span><span id="todayText">今天</span></span>
+      <span class="local-note">数据只存在这台设备上</span>
+    </div>
+  </header>
+
+  <!-- 统计 -->
+  <section class="stats" aria-label="台账概览">
+    <div class="stat">
+      <div class="stat-icon green" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5L12 4l9 4.5-9 4.5-9-4.5z"/><path d="M3 8.5V16l9 4.5 9-4.5V8.5"/><path d="M12 13v7.5"/></svg>
+      </div>
+      <div class="stat-body">
+        <span class="stat-label">在库器材</span>
+        <div class="stat-value"><strong id="statAvail">0</strong><span class="unit">件</span></div>
+      </div>
+    </div>
+    <div class="stat">
+      <div class="stat-icon blue" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5h13.5l-3-3"/><path d="M20 16.5H6.5l3 3"/></svg>
+      </div>
+      <div class="stat-body">
+        <span class="stat-label">借出中</span>
+        <div class="stat-value"><strong id="statOut">0</strong><span class="unit">件</span></div>
+      </div>
+    </div>
+    <div class="stat" id="statOverdueCard">
+      <div class="stat-icon red" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+      </div>
+      <div class="stat-body">
+        <span class="stat-label">超期未还</span>
+        <div class="stat-value"><strong id="statOverdue">0</strong><span class="unit">件</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 主体 -->
+  <div class="grid">
+
+    <!-- 物资清单 -->
+    <section class="card" aria-label="物资清单">
+      <div class="card-head">
+        <div class="card-title">
+          <h2>物资清单</h2>
+          <span class="count-badge" id="itemCount">0</span>
+        </div>
+        <div class="tools">
+          <div class="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-3.8-3.8"/></svg>
+            <input id="searchInput" type="search" placeholder="搜物资名称或类别" autocomplete="off">
+          </div>
+          <button class="btn btn-primary" id="btnAddItem" type="button">＋ 新增物资</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>物资</th>
+              <th class="num">总数</th>
+              <th class="num">在库</th>
+              <th class="num">借出</th>
+              <th class="center">操作</th>
+            </tr>
+          </thead>
+          <tbody id="itemTbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 借用中 -->
+    <section class="card" aria-label="借用中">
+      <div class="card-head">
+        <div class="card-title">
+          <h2>借用中</h2>
+          <span class="count-badge" id="activeCount">0</span>
+        </div>
+        <span style="font-size:12.5px;color:#8b909a;">超期的排在最上面</span>
+      </div>
+      <div class="loan-list" id="loanList"></div>
+    </section>
+
+  </div>
+
+  <!-- 已归还记录 -->
+  <section class="card history" aria-label="已归还记录">
+    <div class="card-head">
+      <div class="card-title">
+        <h2>已归还记录</h2>
+        <span class="count-badge" id="historyCount" style="background:#f1efe7;color:#6f6a5c;">0</span>
+      </div>
+      <span style="font-size:12.5px;color:#8b909a;">最近归还的排在前面</span>
+    </div>
+    <div id="historyList"></div>
+  </section>
+
+  <footer>
+    <span>数据保存在本机浏览器（localStorage），刷新或关掉重开都还在；换一台设备或换一个浏览器看不到这里的记录，可用「导出备份」带走、在新设备上「导入备份」。</span>
+    <span class="foot-actions">
+      <button class="link-btn" type="button" id="btnExport">导出备份</button>
+      <button class="link-btn" type="button" id="btnImport">导入备份</button>
+      <input id="importFile" type="file" accept="application/json,.json" hidden>
+      <button class="link-btn" type="button" id="btnResetDemo">恢复示例台账</button>
+      <button class="link-btn" type="button" id="btnClearAll">清空全部数据</button>
+    </span>
+  </footer>
+</div>
+
+<!-- 借出弹窗 -->
+<div class="overlay" id="borrowOverlay" role="dialog" aria-modal="true" aria-labelledby="borrowTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="borrowTitle">借出登记</h3>
+      <button class="icon-close" type="button" data-close="borrowOverlay" aria-label="关闭">×</button>
+    </div>
+    <p class="modal-sub" id="borrowSub"></p>
+    <div class="form-err" id="borrowErr"></div>
+    <form id="borrowForm" novalidate>
+      <div class="field-row">
+        <div class="field">
+          <label for="borrowerInput">借用人</label>
+          <input id="borrowerInput" type="text" maxlength="12" placeholder="比如：陈宇航" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="qtyInput">借用数量</label>
+          <input id="qtyInput" type="number" min="1" step="1" value="1">
+        </div>
+      </div>
+      <div class="field">
+        <label for="dueInput">预计归还日期</label>
+        <input id="dueInput" type="date">
+      </div>
+      <div class="field">
+        <label for="noteInput">备注<span class="opt">选填</span></label>
+        <input id="noteInput" type="text" maxlength="30" placeholder="比如：用于周五社团外拍" autocomplete="off">
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" type="button" data-close="borrowOverlay">取消</button>
+        <button class="btn btn-primary" type="submit">确认借出</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 新增物资弹窗 -->
+<div class="overlay" id="addOverlay" role="dialog" aria-modal="true" aria-labelledby="addTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="addTitle">新增物资</h3>
+      <button class="icon-close" type="button" data-close="addOverlay" aria-label="关闭">×</button>
+    </div>
+    <p class="modal-sub">把社团里能外借的器材登记进来。</p>
+    <div class="form-err" id="addErr"></div>
+    <form id="addForm" novalidate>
+      <div class="field">
+        <label for="nameInput">物资名称</label>
+        <input id="nameInput" type="text" maxlength="24" placeholder="比如：索尼 A7M3 微单相机" autocomplete="off">
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="catInput">类别</label>
+          <select id="catInput">
+            <option>相机</option>
+            <option>镜头</option>
+            <option>支架</option>
+            <option>灯光</option>
+            <option>音频</option>
+            <option>配件</option>
+            <option>其他</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="totalInput">总数量</label>
+          <input id="totalInput" type="number" min="1" max="99" step="1" value="1">
+        </div>
+      </div>
+      <div class="modal-actions" style="margin-top:16px;">
+        <button class="btn btn-ghost" type="button" data-close="addOverlay">取消</button>
+        <button class="btn btn-primary" type="submit">添加到清单</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  'use strict';
+
+  var STORE_KEY = 'jihuaben.club-loans.v1';
+  var WEEK = ['周日','周一','周二','周三','周四','周五','周六'];
+
+  /* ---------------- 日期工具 ---------------- */
+  function pad(n){ return n < 10 ? '0' + n : '' + n; }
+  function toStr(d){ return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function today(){ return toStr(new Date()); }
+  function addDays(str, n){
+    var d = new Date(str + 'T00:00:00');
+    d.setDate(d.getDate() + n);
+    return toStr(d);
+  }
+  function diffDays(a, b){ // a 比 b 晚几天
+    var da = new Date(a + 'T00:00:00'), db = new Date(b + 'T00:00:00');
+    return Math.round((da - db) / 86400000);
+  }
+  function fmtMD(str){ var p = str.split('-'); return p[1] + '-' + p[2]; }
+  function fmtCN(){
+    var d = new Date();
+    return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + WEEK[d.getDay()];
+  }
+
+  /* ---------------- 示例台账（首次打开时预置，日期按打开当天推算） ---------------- */
+  function seed(){
+    var t = today();
+    var items = [
+      { id:'i01', name:'索尼 A7M3 微单相机', category:'相机', total:1 },
+      { id:'i02', name:'佳能 EOS 6D 相机',   category:'相机', total:2 },
+      { id:'i03', name:'50mm F1.8 定焦镜头', category:'镜头', total:2 },
+      { id:'i04', name:'24-105mm 变焦镜头',  category:'镜头', total:1 },
+      { id:'i05', name:'三脚架',            category:'支架', total:4 },
+      { id:'i06', name:'补光灯',            category:'灯光', total:2 },
+      { id:'i07', name:'领夹麦克风',        category:'音频', total:3 },
+      { id:'i08', name:'反光板',            category:'配件', total:3 },
+      { id:'i09', name:'相机电池',          category:'配件', total:5 },
+      { id:'i10', name:'SD 存储卡',         category:'配件', total:4 }
+    ];
+    var loans = [
+      { id:'l01', itemId:'i01', itemName:'索尼 A7M3 微单相机', qty:1, borrower:'陈宇航', borrowDate:addDays(t,-8),  dueDate:addDays(t,-1), note:'拍校运会决赛', returned:false, returnDate:null },
+      { id:'l02', itemId:'i05', itemName:'三脚架',            qty:2, borrower:'林晓雯', borrowDate:addDays(t,-2),  dueDate:addDays(t,3),  note:'', returned:false, returnDate:null },
+      { id:'l03', itemId:'i07', itemName:'领夹麦克风',        qty:1, borrower:'赵一鸣', borrowDate:addDays(t,-4),  dueDate:addDays(t,2),  note:'社团招新采访', returned:false, returnDate:null },
+      { id:'l04', itemId:'i02', itemName:'佳能 EOS 6D 相机',   qty:1, borrower:'陈宇航', borrowDate:addDays(t,-14), dueDate:addDays(t,-7), note:'', returned:true, returnDate:addDays(t,-8) },
+      { id:'l05', itemId:'i08', itemName:'反光板',            qty:2, borrower:'林晓雯', borrowDate:addDays(t,-10), dueDate:addDays(t,-3), note:'', returned:true, returnDate:addDays(t,-4) },
+      { id:'l06', itemId:'i10', itemName:'SD 存储卡',         qty:2, borrower:'周可',   borrowDate:addDays(t,-20), dueDate:addDays(t,-12), note:'', returned:true, returnDate:addDays(t,-12) }
+    ];
+    return { items: items, loans: loans };
+  }
+
+  /* ---------------- 存取 ---------------- */
+  var state = load();
+  var keyword = '';
+  var showAllHistory = false;
+  var currentBorrowItemId = null;
+
+  function load(){
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      if (raw) {
+        var obj = JSON.parse(raw);
+        if (obj && Array.isArray(obj.items) && Array.isArray(obj.loans)) return obj;
+      }
+    } catch (e) { /* 读取失败则用示例台账 */ }
+    var s = seed();
+    save(s);
+    return s;
+  }
+  function save(s){
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(s || state)); } catch (e) {}
+  }
+
+  /* ---------------- 计算 ---------------- */
+  function availableOf(item){
+    var used = 0;
+    state.loans.forEach(function(l){
+      if (!l.returned && l.itemId === item.id) used += l.qty;
+    });
+    return item.total - used;
+  }
+  function activeLoans(){
+    return state.loans.filter(function(l){ return !l.returned; });
+  }
+  function overdueDaysOf(loan){
+    var d = diffDays(today(), loan.dueDate);
+    return d > 0 ? d : 0;
+  }
+
+  /* ---------------- 小工具 ---------------- */
+  function esc(s){
+    return String(s == null ? '' : s)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+      .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+  function $(id){ return document.getElementById(id); }
+  var toastTimer = null;
+  function toast(msg){
+    var el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2200);
+  }
+  function uid(prefix){ return prefix + Date.now().toString(36) + Math.floor(Math.random()*1000); }
+
+  /* ---------------- 渲染 ---------------- */
+  function renderAll(){
+    $('todayText').textContent = fmtCN();
+    renderStats();
+    renderItems();
+    renderLoans();
+    renderHistory();
+  }
+
+  function renderStats(){
+    var avail = 0, out = 0, overdue = 0;
+    state.items.forEach(function(it){ avail += Math.max(0, availableOf(it)); });
+    activeLoans().forEach(function(l){
+      out += l.qty;
+      if (overdueDaysOf(l) > 0) overdue += l.qty;
+    });
+    $('statAvail').textContent = avail;
+    $('statOut').textContent = out;
+    $('statOverdue').textContent = overdue;
+    $('statOverdueCard').classList.toggle('danger', overdue > 0);
+  }
+
+  function renderItems(){
+    var kw = keyword.trim().toLowerCase();
+    var list = state.items.filter(function(it){
+      if (!kw) return true;
+      return it.name.toLowerCase().indexOf(kw) >= 0 || (it.category || '').toLowerCase().indexOf(kw) >= 0;
+    });
+    $('itemCount').textContent = state.items.length;
+
+    var tb = $('itemTbody');
+    if (!list.length) {
+      if (!state.items.length) {
+        tb.innerHTML = '<tr><td colspan="5"><div class="empty"><strong>还没有登记物资</strong>点右上角「＋ 新增物资」，把社团能外借的器材记进来。</div></td></tr>';
+      } else {
+        tb.innerHTML = '<tr><td colspan="5"><div class="empty"><strong>没有找到「' + esc(keyword.trim()) + '」</strong>换个关键词试试，或者清空搜索框。</div></td></tr>';
+      }
+      return;
+    }
+
+    var html = '';
+    list.forEach(function(it){
+      var avail = availableOf(it);
+      var out = it.total - avail;
+      html += '<tr>' +
+        '<td><div class="item-name">' + esc(it.name) + '</div>' +
+          '<div class="item-sub"><span class="cat">' + esc(it.category || '其他') + '</span></div></td>' +
+        '<td class="num num-muted">' + it.total + '</td>' +
+        '<td class="num"><span class="num-strong' + (avail === 0 ? ' num-zero' : '') + '">' + avail + '</span></td>' +
+        '<td class="num num-muted">' + out + '</td>' +
+        '<td class="center">' +
+          (avail > 0
+            ? '<button class="btn btn-sm btn-soft" type="button" data-borrow="' + it.id + '">借出</button>'
+            : '<button class="btn btn-sm" type="button" disabled>已借完</button>') +
+        '</td>' +
+      '</tr>';
+    });
+    tb.innerHTML = html;
+  }
+
+  function renderLoans(){
+    var act = activeLoans().slice().sort(function(a, b){
+      var oa = overdueDaysOf(a) > 0 ? 0 : 1, ob = overdueDaysOf(b) > 0 ? 0 : 1;
+      if (oa !== ob) return oa - ob;
+      if (a.dueDate !== b.dueDate) return a.dueDate < b.dueDate ? -1 : 1;
+      return a.borrowDate < b.borrowDate ? -1 : 1;
+    });
+    $('activeCount').textContent = act.length;
+    $('activeCount').classList.toggle('red', act.some(function(l){ return overdueDaysOf(l) > 0; }));
+
+    var box = $('loanList');
+    if (!act.length) {
+      box.innerHTML = '<div class="empty"><strong>当前没有借出的器材</strong>在左侧清单里点「借出」，登记一笔借用。</div>';
+      return;
+    }
+    var html = '';
+    act.forEach(function(l){
+      var od = overdueDaysOf(l);
+      var chip = '';
+      if (od > 0) chip = '<span class="chip chip-danger">超期 ' + od + ' 天</span>';
+      else if (diffDays(l.dueDate, today()) === 0) chip = '<span class="chip chip-amber">今天到期</span>';
+      else chip = '<span class="chip chip-ok">还差 ' + diffDays(l.dueDate, today()) + ' 天到期</span>';
+
+      html += '<div class="loan' + (od > 0 ? ' overdue' : '') + '">' +
+        '<div class="loan-main">' +
+          '<div class="loan-title"><strong>' + esc(l.itemName) + '</strong><span class="qty">×' + l.qty + '</span></div>' +
+          '<div class="loan-meta"><span class="who">' + esc(l.borrower) + '</span> · ' + fmtMD(l.borrowDate) + ' 借出 · 应还 ' + fmtMD(l.dueDate) + '</div>' +
+          (l.note ? '<div class="loan-note">备注：' + esc(l.note) + '</div>' : '') +
+        '</div>' +
+        '<div class="loan-side">' + chip +
+          '<button class="btn btn-sm btn-ghost" type="button" data-return="' + l.id + '">归还</button>' +
+        '</div>' +
+      '</div>';
+    });
+    box.innerHTML = html;
+  }
+
+  function renderHistory(){
+    var done = state.loans.filter(function(l){ return l.returned; }).sort(function(a, b){
+      if (a.returnDate !== b.returnDate) return a.returnDate < b.returnDate ? 1 : -1;
+      return 0;
+    });
+    $('historyCount').textContent = done.length;
+    var box = $('historyList');
+    if (!done.length) {
+      box.innerHTML = '<div class="empty"><strong>还没有归还记录</strong>归还的器材会出现在这里。</div>';
+      return;
+    }
+    var shown = showAllHistory ? done : done.slice(0, 5);
+    var html = '';
+    shown.forEach(function(l){
+      var late = diffDays(l.returnDate, l.dueDate) > 0;
+      html += '<div class="hist-row">' +
+        '<div class="hist-main"><b>' + esc(l.borrower) + '</b> 归还了 <b>' + esc(l.itemName) + '</b> ×' + l.qty +
+          (late ? ' <span class="chip chip-amber" style="margin-left:4px;">逾期归还</span>' : '') + '</div>' +
+        '<div class="hist-time">' + fmtMD(l.borrowDate) + ' 借出 · ' + fmtMD(l.returnDate) + ' 归还</div>' +
+      '</div>';
+    });
+    if (done.length > 5) {
+      html += '<button class="hist-more" type="button" id="btnHistToggle">' +
+        (showAllHistory ? '收起，只看最近 5 条' : '查看全部 ' + done.length + ' 条归还记录') + '</button>';
+    }
+    box.innerHTML = html;
+  }
+
+  /* ---------------- 弹窗 ---------------- */
+  function openOverlay(id){ $(id).classList.add('show'); }
+  function closeOverlay(id){ $(id).classList.remove('show'); }
+  function showErr(id, msg){
+    var el = $(id);
+    if (msg) { el.textContent = msg; el.classList.add('show'); }
+    else { el.textContent = ''; el.classList.remove('show'); }
+  }
+
+  function openBorrow(itemId){
+    var it = state.items.find(function(x){ return x.id === itemId; });
+    if (!it) return;
+    var avail = availableOf(it);
+    if (avail <= 0) { toast('「' + it.name + '」已经全部借出'); return; }
+    currentBorrowItemId = itemId;
+    $('borrowSub').textContent = it.name + ' · 当前在库 ' + avail + ' 件';
+    $('borrowerInput').value = '';
+    $('qtyInput').value = 1;
+    $('qtyInput').max = avail;
+    $('dueInput').value = addDays(today(), 7);
+    $('dueInput').min = today();
+    $('noteInput').value = '';
+    showErr('borrowErr', '');
+    openOverlay('borrowOverlay');
+    setTimeout(function(){ $('borrowerInput').focus(); }, 30);
+  }
+
+  function submitBorrow(ev){
+    ev.preventDefault();
+    var it = state.items.find(function(x){ return x.id === currentBorrowItemId; });
+    if (!it) { closeOverlay('borrowOverlay'); return; }
+    var avail = availableOf(it);
+    var borrower = $('borrowerInput').value.trim();
+    var qty = parseInt($('qtyInput').value, 10);
+    var due = $('dueInput').value;
+    var note = $('noteInput').value.trim();
+
+    if (!borrower) { showErr('borrowErr', '请填写借用人姓名'); $('borrowerInput').focus(); return; }
+    if (!qty || qty < 1 || qty > avail || Math.floor(qty) !== qty) {
+      showErr('borrowErr', '借用数量需在 1 到 ' + avail + ' 之间'); $('qtyInput').focus(); return;
+    }
+    if (!due) { showErr('borrowErr', '请选择预计归还日期'); $('dueInput').focus(); return; }
+    if (due < today()) { showErr('borrowErr', '预计归还日期不能早于今天'); $('dueInput').focus(); return; }
+
+    state.loans.push({
+      id: uid('l'), itemId: it.id, itemName: it.name, qty: qty,
+      borrower: borrower, borrowDate: today(), dueDate: due, note: note,
+      returned: false, returnDate: null
+    });
+    save();
+    closeOverlay('borrowOverlay');
+    renderAll();
+    toast('已借出：' + borrower + ' 借走 ' + it.name + ' ×' + qty);
+  }
+
+  function returnLoan(loanId){
+    var l = state.loans.find(function(x){ return x.id === loanId; });
+    if (!l || l.returned) return;
+    l.returned = true;
+    l.returnDate = today();
+    save();
+    renderAll();
+    toast('已归还：' + l.itemName + ' ×' + l.qty);
+  }
+
+  function openAdd(){
+    $('nameInput').value = '';
+    $('catInput').value = '相机';
+    $('totalInput').value = 1;
+    showErr('addErr', '');
+    openOverlay('addOverlay');
+    setTimeout(function(){ $('nameInput').focus(); }, 30);
+  }
+
+  function submitAdd(ev){
+    ev.preventDefault();
+    var name = $('nameInput').value.trim();
+    var cat = $('catInput').value;
+    var total = parseInt($('totalInput').value, 10);
+    if (!name) { showErr('addErr', '请填写物资名称'); $('nameInput').focus(); return; }
+    if (!total || total < 1 || total > 99 || Math.floor(total) !== total) {
+      showErr('addErr', '总数量需在 1 到 99 之间'); $('totalInput').focus(); return;
+    }
+    var dup = state.items.some(function(x){ return x.name === name; });
+    if (dup) { showErr('addErr', '清单里已经有同名的物资了，换个名称区分一下'); $('nameInput').focus(); return; }
+
+    state.items.push({ id: uid('i'), name: name, category: cat, total: total });
+    save();
+    closeOverlay('addOverlay');
+    keyword = '';
+    $('searchInput').value = '';
+    renderAll();
+    toast('已新增物资：' + name + ' ×' + total);
+  }
+
+  /* ---------------- 备份导出 / 导入 ---------------- */
+  function exportBackup(){
+    var payload = {
+      app: 'jihuaben',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      items: state.items,
+      loans: state.loans
+    };
+    var blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json;charset=utf-8'});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = '借还本备份-' + today() + '.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+    toast('已导出备份：' + state.items.length + ' 种物资、' + state.loans.length + ' 条借还记录');
+  }
+
+  function importBackup(file){
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function(){
+      var obj;
+      try { obj = JSON.parse(String(reader.result || '')); } catch (e) { toast('备份文件不是有效的 JSON，未导入'); return; }
+      if (!obj || !Array.isArray(obj.items) || !Array.isArray(obj.loans)) { toast('备份文件格式不正确，未导入'); return; }
+      var okItems = obj.items.every(function(it){
+        return it && typeof it.id === 'string' && typeof it.name === 'string' && it.name &&
+          typeof it.total === 'number' && it.total >= 1;
+      });
+      var okLoans = obj.loans.every(function(l){
+        return l && typeof l.id === 'string' && typeof l.itemId === 'string' &&
+          typeof l.borrower === 'string' && typeof l.qty === 'number' && l.qty >= 1 &&
+          typeof l.dueDate === 'string' && typeof l.borrowDate === 'string';
+      });
+      if (!okItems || !okLoans) { toast('备份文件内容不完整，未导入'); return; }
+      if (!window.confirm('导入后会替换当前台账（现有 ' + state.items.length + ' 种物资、' + state.loans.length + ' 条记录），继续吗？')) return;
+      state = {
+        items: obj.items.map(function(it){ return {id:it.id, name:it.name, category:it.category || '其他', total:it.total}; }),
+        loans: obj.loans.map(function(l){ return {
+          id:l.id, itemId:l.itemId, itemName:l.itemName || '', qty:l.qty, borrower:l.borrower,
+          borrowDate:l.borrowDate, dueDate:l.dueDate, note:l.note || '',
+          returned:!!l.returned, returnDate:l.returnDate || null
+        }; })
+      };
+      save();
+      keyword = '';
+      $('searchInput').value = '';
+      showAllHistory = false;
+      renderAll();
+      toast('已导入备份：' + state.items.length + ' 种物资、' + state.loans.length + ' 条借还记录');
+    };
+    reader.onerror = function(){ toast('读取备份文件失败'); };
+    reader.readAsText(file, 'utf-8');
+  }
+
+  /* ---------------- 事件绑定 ---------------- */
+  document.addEventListener('click', function(ev){
+    var t = ev.target;
+    var borrowBtn = t.closest ? t.closest('[data-borrow]') : null;
+    if (borrowBtn) { openBorrow(borrowBtn.getAttribute('data-borrow')); return; }
+
+    var returnBtn = t.closest ? t.closest('[data-return]') : null;
+    if (returnBtn) { returnLoan(returnBtn.getAttribute('data-return')); return; }
+
+    var closeBtn = t.closest ? t.closest('[data-close]') : null;
+    if (closeBtn) { closeOverlay(closeBtn.getAttribute('data-close')); return; }
+
+    if (t && t.id === 'btnHistToggle') { showAllHistory = !showAllHistory; renderHistory(); return; }
+
+    // 点遮罩空白处关闭
+    if (t && t.classList && t.classList.contains('overlay')) { t.classList.remove('show'); }
+  });
+
+  $('btnAddItem').addEventListener('click', openAdd);
+  $('borrowForm').addEventListener('submit', submitBorrow);
+  $('addForm').addEventListener('submit', submitAdd);
+
+  $('searchInput').addEventListener('input', function(ev){
+    keyword = ev.target.value;
+    renderItems();
+  });
+
+  $('btnExport').addEventListener('click', exportBackup);
+  $('btnImport').addEventListener('click', function(){ $('importFile').click(); });
+  $('importFile').addEventListener('change', function(ev){
+    var f = ev.target.files && ev.target.files[0];
+    importBackup(f);
+    ev.target.value = '';
+  });
+
+  $('btnResetDemo').addEventListener('click', function(){
+    if (!window.confirm('用示例台账覆盖当前数据？你现在的记录会被替换掉。')) return;
+    state = seed();
+    save();
+    keyword = '';
+    $('searchInput').value = '';
+    showAllHistory = false;
+    renderAll();
+    toast('已恢复示例台账');
+  });
+
+  $('btnClearAll').addEventListener('click', function(){
+    if (!window.confirm('清空全部物资和借还记录？清空后无法撤销。')) return;
+    state = { items: [], loans: [] };
+    save();
+    keyword = '';
+    $('searchInput').value = '';
+    showAllHistory = false;
+    renderAll();
+    toast('台账已清空');
+  });
+
+  document.addEventListener('keydown', function(ev){
+    if (ev.key === 'Escape') {
+      closeOverlay('borrowOverlay');
+      closeOverlay('addOverlay');
+    }
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>
