@@ -2,11 +2,13 @@
 
 > 给高校社团器材管理员用的**免登录、单文件**借还台账：打开就知道谁借了什么、什么时候该还、有没有超期。
 
-- **在线直接使用（无需注册）**：https://Rina2026-svg.github.io/jihuaben/
+- **在线直接使用（无需注册）**：https://rina2026-svg.github.io/jihuaben/
 - **下载离线包（Release）**：https://github.com/Rina2026-svg/jihuaben/releases/download/v1.0.0/jihuaben-v1.0.0.zip
 - **代码仓库**：https://github.com/Rina2026-svg/jihuaben
 
 ---
+
+![借还本主界面](docs/screenshot-main.png)
 
 ## 这是什么
 
